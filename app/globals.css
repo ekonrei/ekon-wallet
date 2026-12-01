@@ -205,3 +205,24 @@ h3.grp{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:upperca
 .chk.ok i{background:var(--green)}
 code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:2px 6px;word-break:break-all}
 @media (max-width:760px){.grid3{grid-template-columns:1fr}}
+
+/* ================= PHONE POLISH ================= */
+.statusbox{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+@media (max-width:640px){
+  .wrap{padding:18px 14px 40px}
+  .statusbox{flex-direction:row;align-items:center;gap:12px}
+  .tabs{flex-direction:row;align-items:center;justify-content:space-between}
+  .tabs nav a{padding:7px 10px}
+  .btn.pri.amt{flex:1 1 100%;justify-content:space-between;display:flex}
+  .money{flex:1}
+  .cardrow{flex-wrap:wrap}
+  .ar{gap:10px}
+  h1{font-size:24px}
+}
+@media (max-width:640px){
+  .hist th:last-child,.hist td.bal{display:none}
+  .hist td{padding:10px 4px}
+  .hist td.when{font-size:11px;white-space:normal;width:64px}
+  .hist .tag{display:block;width:max-content;margin-bottom:3px}
+  .ar .fields{flex-wrap:wrap}
+}

@@ -119,7 +119,7 @@ export default function WalletClient({ initial, demo, auth }: { initial: WalletV
           <h1>Texting Wallet</h1>
           <p className="sub">{w.name} · {rate(w.priceSmsMicros)} per text segment ({w.chargesReplies === false ? "sent" : "sent or received"})</p>
         </div>
-        <div className="rise d1" style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
+        <div className="rise d1 statusbox">
           <span className={`pill ${w.paused || w.balanceMicros <= 0 ? "off" : "on"}`}><i />{w.paused ? "Texting paused" : w.balanceMicros <= 0 ? (w.history.length === 0 ? "Add funds to start" : "Texting paused") : "Texting active"}</span>
           <span className="live"><i />Live</span>
         </div>
@@ -200,7 +200,7 @@ export default function WalletClient({ initial, demo, auth }: { initial: WalletV
       <div className="panel rise d3">
         <h2>History</h2>
         {w.history.length === 0 ? <div className="empty">No activity yet.</div> : (
-          <table>
+          <table className="hist">
             <thead><tr><th>When</th><th>Activity</th><th className="r">Amount</th><th className="r">Balance</th></tr></thead>
             <tbody>
               {w.history.map((h, i) => (

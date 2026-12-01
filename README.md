@@ -5,6 +5,8 @@ Prepaid texting wallet for EKON CRM clients. Runs inside HighLevel as a menu lin
 - Client page:  /wallet?loc=<GHL location id>&k=<access key>
 - Preview:      /wallet?demo=1   (&state=paused / &state=new)
 - Numbers page: /numbers?loc=...&k=...  (buy/release local numbers, $3/mo each from the wallet)
+- Contracts:    /contracts?loc=...&k=...  (Seller PSA + Assignment, built-in e-signing, Status)
+- Signing page: /sign/<token>  (public link sent to sellers / end buyers; preview at /sign/demo)
 - Admin:        /admin  (add clients, copy their wallet links)
 
 ## How money flows
@@ -42,3 +44,11 @@ NUMBER_PRICE_CENTS           300    (= $3.00 per number per month)
 ## Waiting on Ready
 lib/ready.ts holds the Ready details still to confirm: webhook payload + signature header, message listing params, daily-limit endpoint.
 Everything else is final. The 10-minute backup cron needs Vercel Pro.
+
+## Contracts
+Templates live in lib/contracts/templates.ts (generic, unbranded; have an attorney review before use).
+The client signs first (typed signature) when creating a contract; the seller/end buyer gets a private link,
+reviews the contract, agrees to sign electronically, draws or types a signature and initials.
+Every view and signature is logged with time, IP and device. When everyone has signed, the final PDF
+(with initials on every page and a Signature Certificate page) is saved to Supabase Storage (bucket "contracts").
+Run supabase/add-contracts.sql once to create the tables and the storage bucket.

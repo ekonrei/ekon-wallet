@@ -8,7 +8,9 @@ const usd = (m: number) =>
 const rate = (m: number) => (m / 10_000).toFixed(1).replace(/\.0$/, "") + "¢";
 const when = (iso: string) =>
   new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-const brandName = (b: string) => ({ visa: "Visa", mastercard: "Mastercard", amex: "Amex", discover: "Discover" } as any)[b] || b;
+const brandName = (b: string) => ({ visa: "Visa", mastercard: "Mastercard", amex: "Amex", discover: "Discover", link: "Link", card: "Card" } as any)[b] || b;
+const cardLabel = (c: { brand: string; last4: string }) =>
+  c.brand === "link" ? `Link${c.last4 ? ` · ${c.last4}` : ""}` : `${brandName(c.brand)}${c.last4 ? ` •••• ${c.last4}` : ""}`;
 
 /** Animates a number from its previous value to the new one. */
 function useCountUp(target: number, ms = 900) {
@@ -161,7 +163,7 @@ export default function WalletClient({ initial, demo, auth }: { initial: WalletV
         <div className="cardrow">
           <div className="cc">
             <div className="chip">{w.card ? brandName(w.card.brand).toUpperCase().slice(0, 4) : "—"}</div>
-            <div>{w.card ? `${brandName(w.card.brand)} •••• ${w.card.last4}` : "No card on file"}
+            <div>{w.card ? cardLabel(w.card) : "No card on file"}
               <small>Used for your monthly plan, top-ups and auto-recharge</small></div>
           </div>
           <button className="btn soft" onClick={async () => {

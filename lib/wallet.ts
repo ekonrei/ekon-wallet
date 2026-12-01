@@ -35,7 +35,10 @@ export async function savePaymentMethod(locationId: string, pmId: string) {
     await stripe().paymentMethods.attach(pmId, { customer: loc.stripe_customer_id }); // throws with a clear reason if Stripe refuses
   }
   await stripe().customers.update(loc.stripe_customer_id, { invoice_settings: { default_payment_method: pmId } });
-  await updateLocation(locationId, { default_pm: pmId, card_brand: pm.card?.brand ?? null, card_last4: pm.card?.last4 ?? null });
+  // Cards show "Visa •••• 4242"; Stripe Link shows the email it's tied to.
+  const brand = pm.type === "card" ? pm.card?.brand ?? "card" : pm.type;
+  const last4 = pm.type === "card" ? pm.card?.last4 ?? null : (pm as any).link?.email ?? (pm as any).billing_details?.email ?? null;
+  await updateLocation(locationId, { default_pm: pmId, card_brand: brand, card_last4: last4 });
 }
 
 /** Charge the saved card right now. Returns the PaymentIntent (succeeded, or needs action). */

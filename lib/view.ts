@@ -28,7 +28,7 @@ export async function buildView(loc: Location): Promise<WalletView> {
     usedThisMonthMicros: (monthUsage ?? []).reduce((a, r) => a - Number(r.amount_micros), 0),
     paused: loc.paused,
     dailyUsageMicros: daily,
-    card: loc.card_last4 ? { brand: loc.card_brand || "card", last4: loc.card_last4 } : null,
+    card: loc.default_pm ? { brand: loc.card_brand || "card", last4: loc.card_last4 || "" } : null,
     autoRecharge: { on: loc.auto_recharge, thresholdMicros: Number(loc.ar_threshold_micros), amountCents: loc.ar_amount_cents, lastError: loc.ar_last_error },
     history: (hist ?? []).map((h) => ({
       id: String(h.id), at: h.created_at, kind: h.kind, description: h.description,

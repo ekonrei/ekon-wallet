@@ -19,7 +19,9 @@ export async function creditPayment(pi: Stripe.PaymentIntent) {
   });
   if (auto) await updateLocation(locationId, { ar_in_flight: false, ar_last_error: null });
   // Save the card used, so the next top-up is one click.
-  if (typeof pi.payment_method === "string") await savePaymentMethod(locationId, pi.payment_method);
+  const pmId = typeof pi.payment_method === "string" ? pi.payment_method : (pi.payment_method as any)?.id;
+  if (pmId) await savePaymentMethod(locationId, pmId);
+  else console.warn("payment had no payment_method to save", pi.id);
   await afterBalanceChange(locationId);
 }
 
@@ -28,8 +30,9 @@ export async function savePaymentMethod(locationId: string, pmId: string) {
   const loc = await getLocation(locationId);
   if (!loc?.stripe_customer_id) return;
   const pm = await stripe().paymentMethods.retrieve(pmId);
-  if (pm.customer !== loc.stripe_customer_id) {
-    await stripe().paymentMethods.attach(pmId, { customer: loc.stripe_customer_id }).catch(() => {});
+  const owner = typeof pm.customer === "string" ? pm.customer : (pm.customer as any)?.id ?? null;
+  if (owner !== loc.stripe_customer_id) {
+    await stripe().paymentMethods.attach(pmId, { customer: loc.stripe_customer_id }); // throws with a clear reason if Stripe refuses
   }
   await stripe().customers.update(loc.stripe_customer_id, { invoice_settings: { default_payment_method: pmId } });
   await updateLocation(locationId, { default_pm: pmId, card_brand: pm.card?.brand ?? null, card_last4: pm.card?.last4 ?? null });

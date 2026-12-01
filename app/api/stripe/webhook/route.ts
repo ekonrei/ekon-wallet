@@ -13,6 +13,7 @@ export async function POST(req: Request) {
     return new Response(`Bad signature: ${e.message}`, { status: 400 });
   }
 
+  try {
   switch (event.type) {
     case "checkout.session.completed": {
       const s = event.data.object as Stripe.Checkout.Session;
@@ -37,6 +38,11 @@ export async function POST(req: Request) {
       }
       break;
     }
+  }
+  } catch (e: any) {
+    console.error("stripe webhook error", event.type, e);
+    // Shown in Stripe → Webhooks → Event deliveries, so problems are easy to read.
+    return new Response(`Error handling ${event.type}: ${e?.message || e}`, { status: 500 });
   }
   return new Response("ok");
 }

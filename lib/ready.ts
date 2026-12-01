@@ -46,7 +46,7 @@ export const readyConfigured = () => !!process.env.READY_API_KEY;
 // ---------------- Messages (billing source of truth) ----------------
 
 export type ReadyMessage = {
-  id: number; kind: "sms_out" | "sms_in" | "mms"; segments: number; readyCostMicros: number; at: string;
+  id: number; kind: "sms_out" | "sms_in" | "mms"; segments: number; readyCostMicros: number; at: string; peer?: string | null;
 };
 
 /** Ready's list item → billable message, or null if Ready didn't send it (blocked before send). */
@@ -62,6 +62,7 @@ function toBillable(m: any): ReadyMessage | null {
     segments: Math.max(1, Number(m.segments) || 1),
     readyCostMicros: Number.isFinite(cost) ? cost : 0,
     at: m.created_at || new Date().toISOString(),
+    peer: (inbound ? m.from : m.to) || null,
   };
 }
 

@@ -126,6 +126,7 @@ export async function chargeMessage(loc: Location, m: ReadyMessage, products?: R
   });
   if (error) throw error;
   if (data === null) return { duplicate: true as const };
+  if (m.peer) await db().from("usage_events").update({ peer: m.peer }).eq("message_id", `ready:${m.id}`); // for the client's usage log
   return { charged: price, balance: Number(data) };
 }
 

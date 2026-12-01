@@ -2,6 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { WalletView } from "./demo";
 import Tabs from "../components/Tabs";
+import { makeApi, Overview } from "./data";
+import OverviewTab from "./tabs/OverviewTab";
+import TransactionsTab from "./tabs/TransactionsTab";
+import UsageTab from "./tabs/UsageTab";
+import PricingTab from "./tabs/PricingTab";
+
+type SubTab = "overview" | "recharge" | "transactions" | "usage" | "pricing";
+const SUBTABS: [SubTab, string][] = [["overview", "Overview"], ["recharge", "Wallet & Recharge"], ["transactions", "Transactions"], ["usage", "Usage Log"], ["pricing", "Pricing"]];
 
 const MICROS = 1_000_000;
 const usd = (m: number) =>
@@ -38,14 +46,18 @@ export default function WalletClient({ initial, demo, auth }: { initial: WalletV
   const [arBelow, setArBelow] = useState(String(initial.autoRecharge.thresholdMicros / MICROS));
   const [arAdd, setArAdd] = useState(String(initial.autoRecharge.amountCents / 100));
   const [toast, setToast] = useState<string | null>(null);
+  const reportApi = useRef(makeApi(auth, demo)).current;
+  const [sub, setSub] = useState<SubTab>(!initial.card || initial.balanceMicros <= 0 ? "recharge" : "overview");
+  const [ov, setOv] = useState<Overview | null>(null);
+  const [txnKey, setTxnKey] = useState(0);
 
   const [gain, setGain] = useState<{ id: number; text: string } | null>(null);
   const [freshId, setFreshId] = useState<string | null>(null);
   const balAnim = useCountUp(w.balanceMicros);
   const textsAnim = useCountUp(w.priceSmsMicros > 0 ? Math.max(0, Math.floor(w.balanceMicros / w.priceSmsMicros)) : 0);
-  const usedAnim = useCountUp(w.usedThisMonthMicros);
+  const usedAnim = useCountUp(ov ? ov.spent : w.usedThisMonthMicros);
   const pace = w.dailyUsageMicros.reduce((a, b) => a + b, 0) / Math.max(1, w.dailyUsageMicros.length);
-  const runwayDays = pace > 0 ? Math.floor(w.balanceMicros / pace) : null;
+  const runwayDays = ov?.daysLeft ?? (pace > 0 ? Math.floor(w.balanceMicros / pace) : null);
   const meterPct = Math.min(100, (w.balanceMicros / Math.max(500 * MICROS, w.balanceMicros)) * 100);
   const maxDay = Math.max(1, ...w.dailyUsageMicros);
 
@@ -61,6 +73,15 @@ export default function WalletClient({ initial, demo, auth }: { initial: WalletV
   }
   // Stripe Checkout can't open inside HighLevel's frame, so it opens in a new tab.
   const openStripe = (url: string) => { const win = window.open(url, "_blank"); if (!win) window.top!.location.href = url; };
+
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab") as SubTab | null;
+    if (t && SUBTABS.some(([k]) => k === t)) setSub(t);
+    reportApi.overview(new Date().toISOString().slice(0, 7)).then(setOv).catch(() => {});
+    if (demo || !auth) return;
+    const iv = setInterval(() => { if (document.visibilityState === "visible") reportApi.overview(new Date().toISOString().slice(0, 7)).then(setOv).catch(() => {}); }, 30_000);
+    return () => clearInterval(iv);
+  }, []); // eslint-disable-line
 
   // Live mode: refresh every 3s while the tab is open (balance ticks down during a blast).
   useEffect(() => {
@@ -92,6 +113,7 @@ export default function WalletClient({ initial, demo, auth }: { initial: WalletV
           setW(r.view); setFreshId(r.view.history[0]?.id ?? null);
           setGain({ id: Date.now(), text: `+${usd(r.view.balanceMicros - before)}` });
           setOther(""); flash(`$${dollars.toFixed(2)} added`);
+          reportApi.overview(new Date().toISOString().slice(0, 7)).then(setOv).catch(() => {});
         }
       } catch (e: any) { flash(e.message); } finally { setBusy(false); }
       return;
@@ -129,30 +151,43 @@ export default function WalletClient({ initial, demo, auth }: { initial: WalletV
         <div className="alert">⚠ Your balance hit $0, so texting is paused. Add funds and it resumes within a few minutes.</div>
       )}
 
-      <div className="panel rise d2">
-        <div className="stats">
-          <div key={gain?.id ?? 0} className={`stat hero ${w.paused || w.balanceMicros <= 0 ? "red" : ""} ${gain ? "pop" : ""}`}>
-            {gain && <span className="gain">{gain.text}</span>}
-            <div className="v" style={{ position: "relative", zIndex: 1 }}>{usd(Math.round(balAnim))}</div>
-            <div className="l" style={{ position: "relative", zIndex: 1 }}>Balance</div>
-            <div className="meter"><b style={{ width: `${meterPct}%` }} /></div>
-            <div className="mlabel">{w.balanceMicros <= 0 ? (w.history.length === 0 ? "Add funds to start texting" : "Add funds to resume texting") : runwayDays !== null ? `≈ ${runwayDays} day${runwayDays === 1 ? "" : "s"} of texting at your current pace` : "Ready to text"}</div>
-          </div>
-          <div className={`stat ${low && w.balanceMicros > 0 ? "low" : ""}`}>
-            <div className="v">{Math.round(textsAnim).toLocaleString()}</div><div className="l">Texts left at this balance</div>
-            <div className="mlabel" style={{ color: "var(--muted)", fontSize: 12, marginTop: 10 }}>at {rate(w.priceSmsMicros)} per segment</div>
-          </div>
-          <div className="stat">
-            <div className="v">{usd(Math.round(usedAnim))}</div><div className="l">Used this month</div>
-            <div className="spark" title="Last 7 days">
-              {w.dailyUsageMicros.map((d, i) => (
-                <span key={i} className={i === w.dailyUsageMicros.length - 1 ? "today" : ""}
-                  style={{ height: `${Math.max(6, (d / maxDay) * 100)}%`, animationDelay: `${0.3 + i * 0.06}s` }} />
-              ))}
-            </div>
-          </div>
+      <div className="stats4 rise d2">
+        <div key={gain?.id ?? 0} className={`stat hero ${w.paused || w.balanceMicros <= 0 ? "red" : ""} ${gain ? "pop" : ""}`}>
+          {gain && <span className="gain">{gain.text}</span>}
+          <div className="v" style={{ position: "relative", zIndex: 1 }}>{usd(Math.round(balAnim))}</div>
+          <div className="l" style={{ position: "relative", zIndex: 1 }}>Wallet balance</div>
+          <div className="meter"><b style={{ width: `${meterPct}%` }} /></div>
+          <div className="mlabel">{w.balanceMicros <= 0 ? (w.history.length === 0 ? "Add funds to start texting" : "Add funds to resume texting") : runwayDays !== null ? `≈ ${runwayDays} day${runwayDays === 1 ? "" : "s"} of texting at your current pace` : "Ready to text"}</div>
+          <button className="herobtn" onClick={() => setSub("recharge")}>+ Add funds</button>
         </div>
+        <div className="stat">
+          <div className="l">Spent this month</div>
+          <div className="v">{usd(Math.round(usedAnim))}</div>
+          {ov?.changePct != null ? <div className={`delta ${ov.changePct > 0 ? "up" : "down"}`}>{ov.changePct > 0 ? "▲" : "▼"} {Math.abs(ov.changePct)}% {ov.compareLabel || "vs last month"}</div> : <div className="delta">&nbsp;</div>}
+        </div>
+        <div className="stat">
+          <div className="l">Texts this month</div>
+          <div className="v">{(ov?.counts.sent ?? 0).toLocaleString()}</div>
+          <div className="delta">{(ov?.counts.received ?? 0).toLocaleString()} replies{ov && ov.counts.mms ? ` · ${ov.counts.mms} pictures` : ""}</div>
+        </div>
+        <div className={`stat ${low && w.balanceMicros > 0 ? "low" : ""}`}>
+          <div className="l">Texts left</div>
+          <div className="v">{Math.round(textsAnim).toLocaleString()}</div>
+          <div className="delta">at {rate(w.priceSmsMicros)} per segment</div>
+        </div>
+      </div>
 
+      <div className="subtabs rise d2" role="tablist">
+        {SUBTABS.map(([k, l]) => <button key={k} role="tab" aria-selected={sub === k} className={sub === k ? "on" : ""} onClick={() => setSub(k)}>{l}</button>)}
+      </div>
+
+      {sub === "overview" && <OverviewTab api={reportApi} onViewAll={() => { setTxnKey((x) => x + 1); setSub("transactions"); }} onOverview={setOv} />}
+      {sub === "transactions" && <TransactionsTab key={txnKey} api={reportApi} />}
+      {sub === "usage" && <UsageTab api={reportApi} />}
+      {sub === "pricing" && <PricingTab api={reportApi} />}
+
+      {sub === "recharge" && (
+      <div className="panel rise">
         <h2>Add funds</h2>
         <div className="row">
           {[100, 250, 500].map((d) => <button key={d} className="btn pri amt" disabled={busy} onClick={() => add(d)}>Add ${d}{w.priceSmsMicros > 0 && <span className="x">≈{Math.floor((d * MICROS) / w.priceSmsMicros).toLocaleString()} texts</span>}</button>)}
@@ -163,6 +198,7 @@ export default function WalletClient({ initial, demo, auth }: { initial: WalletV
 
         <div className="divider" />
 
+        <h2>Payment method</h2>
         <div className="cardrow">
           <div className="cc">
             <div className="chip">{w.card ? brandName(w.card.brand).toUpperCase().slice(0, 4) : "—"}</div>
@@ -177,9 +213,10 @@ export default function WalletClient({ initial, demo, auth }: { initial: WalletV
 
         <div className="divider" />
 
+        <h2>Auto-recharge</h2>
         <div className="ar">
           <label className="toggle"><input type="checkbox" checked={arOn} onChange={(e) => setArOn(e.target.checked)} /><span /></label>
-          <b>Auto-recharge</b>
+          <b>{arOn ? "On" : "Off"}</b>
           <div className={`fields ${arOn ? "" : "off"}`}>
             when my balance drops below
             <div className="money"><span>$</span><input value={arBelow} onChange={(e) => setArBelow(e.target.value.replace(/[^\d.]/g, ""))} /></div>
@@ -194,31 +231,16 @@ export default function WalletClient({ initial, demo, auth }: { initial: WalletV
           }}>Save</button>
         </div>
         {w.autoRecharge.lastError && <p className="hint" style={{ color: "var(--red)" }}>Last auto-recharge failed: {w.autoRecharge.lastError}</p>}
-        <p className="hint">Texting pauses automatically at $0 and resumes the moment you add funds. Credit is prepaid and non-refundable. Your phone number and A2P registration fees (monthly) come out of the same balance.</p>
-      </div>
-
-      <div className="panel rise d3">
-        <h2>History</h2>
-        {w.history.length === 0 ? <div className="empty">No activity yet.</div> : (
-          <table className="hist">
-            <thead><tr><th>When</th><th>Activity</th><th className="r">Amount</th><th className="r">Balance</th></tr></thead>
-            <tbody>
-              {w.history.map((h, i) => (
-                <tr key={h.id} className={h.id === freshId ? "fresh" : ""} style={{ animationDelay: `${0.35 + i * 0.05}s` }}>
-                  <td className="when">{when(h.at)}</td>
-                  <td>
-                    <span className={`tag ${h.kind === "auto_topup" ? "auto" : h.kind === "usage" ? "usage" : h.kind === "fee" ? "fee" : "topup"}`}>
-                      {h.kind === "auto_topup" ? "Auto" : h.kind === "usage" ? "Usage" : h.kind === "fee" ? "Fee" : h.kind === "adjust" ? "Credit" : "Top-up"}
-                    </span>{h.description}
-                  </td>
-                  <td className={`amt ${h.amountMicros > 0 ? "plus" : "minus"}`}>{h.amountMicros > 0 ? "+" : ""}{usd(h.amountMicros)}</td>
-                  <td className="bal">{usd(h.balanceAfterMicros)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+        <div className="infobox">
+          <b>How your wallet works</b>
+          <ul>
+            <li>Texts are charged the moment they're sent or received, by segment.</li>
+            <li>Phone numbers and A2P registration are charged monthly from this balance (see Pricing).</li>
+            <li>Texting pauses automatically at $0 and resumes the moment you add funds.</li>
+            <li>Credit is prepaid and non-refundable. Receipts for every top-up are in Transactions.</li>
+          </ul>
+        </div>
+      </div>)}
       {toast && <div className="toast">{toast}</div>}
     </div>
   );

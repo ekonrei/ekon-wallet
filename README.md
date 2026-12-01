@@ -7,6 +7,11 @@ Prepaid texting wallet for EKON CRM clients. Runs inside HighLevel as a menu lin
 - Numbers page: /numbers?loc=...&k=...  (buy/release local numbers, $3/mo each from the wallet)
 - Admin:        /admin  (add clients, copy their wallet links)
 
+## Client wallet tabs
+Overview (spend vs last month, daily chart, top products, recent activity) · Wallet & Recharge · Transactions
+(date/type/product/search filters, CSV export, Stripe receipts) · Usage Log (every text, filter by type/number, CSV) · Pricing
+(their rates + recurring charges). Preview: /wallet?demo=1
+
 ## How money flows
 Client card → your Stripe (top-ups, auto-recharge) → wallet balance (Supabase keeps score).
 Ready bills only you (sub-accounts on agency billing: "Bill my sub-accounts" OFF in Ready).
@@ -26,8 +31,8 @@ All prices: /admin → Pricing. Profit per client: /admin → Profit.
 4. Open /admin, add a client, paste their link into a HighLevel Custom Menu Link (open in iframe)
 
 ## Database
-Fresh install: run supabase/schema.sql, then supabase/add-wallet-v2.sql.
-Existing install: run supabase/add-wallet-v2.sql (safe to run more than once).
+Fresh install: run supabase/schema.sql, then supabase/add-wallet-v2.sql, then supabase/add-wallet-v3.sql.
+Existing install: run supabase/add-wallet-v2.sql, then supabase/add-wallet-v3.sql (both safe to run more than once).
 
 ## Environment variables
 See .env.example. Prices are NOT env vars any more; set them in /admin → Pricing.

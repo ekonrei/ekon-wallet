@@ -1,5 +1,6 @@
 import WalletClient from "./WalletClient";
 import { demoWallet, WalletView } from "./demo";
+import { demoBalance } from "./demoData";
 import { authLocation } from "@/lib/auth";
 import { buildView } from "@/lib/view";
 
@@ -15,7 +16,7 @@ export default async function WalletPage({ searchParams }: { searchParams: Recor
     return <WalletClient initial={await buildView(l)} demo={false} auth={{ loc, k }} />;
   }
   if (searchParams.demo === "1" || process.env.DEMO_MODE === "1") {
-    let view: WalletView = demoWallet;
+    let view: WalletView = { ...demoWallet, balanceMicros: demoBalance() };
     if (searchParams.state === "paused") view = { ...demoWallet, balanceMicros: 0, paused: true, autoRecharge: { ...demoWallet.autoRecharge, on: false } };
     if (searchParams.state === "new") view = { ...demoWallet, balanceMicros: 0, usedThisMonthMicros: 0, dailyUsageMicros: [0, 0, 0, 0, 0, 0, 0], card: null, history: [], autoRecharge: { ...demoWallet.autoRecharge, on: false } };
     return <WalletClient initial={view} demo />;

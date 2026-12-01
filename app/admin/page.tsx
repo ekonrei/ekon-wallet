@@ -9,6 +9,26 @@ export default function Admin() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [f, setF] = useState({ name: "", locationId: "", readySubAccountId: "", email: "", priceCents: "1.2", startingCreditDollars: "" });
   const [msg, setMsg] = useState("");
+  const [feesFor, setFeesFor] = useState<Row | null>(null);
+  const [fees, setFees] = useState<any[]>([]);
+  const [nf, setNf] = useState({ name: "", dollars: "", monthly: true });
+  const [stdFees, setStdFees] = useState(true);
+
+  async function loadFees(r: Row) {
+    setFeesFor(r);
+    const res = await fetch(`/api/admin/fees?locationId=${encodeURIComponent(r.id)}`, { headers: headers(), cache: "no-store" });
+    setFees(res.ok ? await res.json() : []);
+  }
+  async function addFee() {
+    if (!feesFor) return;
+    const res = await fetch("/api/admin/fees", { method: "POST", headers: headers(), body: JSON.stringify({ locationId: feesFor.id, ...nf }) });
+    const d = await res.json(); if (!res.ok) return setMsg(d.error);
+    setNf({ name: "", dollars: "", monthly: true }); loadFees(feesFor); load();
+  }
+  async function stopFee(id: number) {
+    await fetch(`/api/admin/fees?id=${id}`, { method: "DELETE", headers: headers() });
+    if (feesFor) loadFees(feesFor);
+  }
 
   useEffect(() => { try { setSecret(sessionStorage.getItem("ekon_admin") || ""); } catch {} }, []);
   const headers = () => ({ "Content-Type": "application/json", Authorization: `Bearer ${secret}` });
@@ -22,7 +42,7 @@ export default function Admin() {
   async function add() {
     const r = await fetch("/api/admin/locations", {
       method: "POST", headers: headers(),
-      body: JSON.stringify({ ...f, priceSmsMicros: Math.round(Number(f.priceCents) * 10_000) }),
+      body: JSON.stringify({ ...f, standardFees: stdFees, priceSmsMicros: Math.round(Number(f.priceCents) * 10_000) }),
     });
     const d = await r.json();
     if (!r.ok) return setMsg(d.error || "Failed");
@@ -58,6 +78,10 @@ export default function Admin() {
             {input("priceCents", "Price per text (cents)", "1.2")}
             {input("startingCreditDollars", "Starting credit $ (optional)", "25")}
           </div>
+          <label className="row" style={{ marginTop: 12, gap: 8, fontSize: 13, color: "var(--slate)", cursor: "pointer" }}>
+            <input type="checkbox" checked={stdFees} onChange={(e) => setStdFees(e.target.checked)} />
+            Add standard fees (phone number $3/mo, brand $5/mo, campaign $20/mo, vetting $79 once). Charged right away.
+          </label>
           <div className="row" style={{ marginTop: 14 }}>
             <button className="btn pri" onClick={add}>Add client</button>
             {msg && <span className="sub">{msg}</span>}
@@ -90,11 +114,40 @@ export default function Admin() {
                         setMsg(`Sending 500 fake texts for ${r.name}… open their wallet to watch`);
                         const res = await fetch("/api/admin/simulate", { method: "POST", headers: headers(), body: JSON.stringify({ locationId: r.id, count: 500 }) });
                         const d = await res.json(); setMsg(d.error || `Charged ${d.charged} fake texts to ${r.name}`); load();
-                      }}>Simulate 500 texts</button></td>
+                      }}>Simulate 500 texts</button>
+                      <button className="btn" style={{ marginLeft: 6 }} onClick={() => loadFees(r)}>Fees</button></td>
                 </tr>))}
               </tbody>
             </table>)}
         </div>
+        {feesFor && (
+          <div className="panel rise">
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <h2 style={{ margin: 0 }}>Fees · {feesFor.name}</h2>
+              <button className="btn" onClick={() => setFeesFor(null)}>Close</button>
+            </div>
+            <p className="sub" style={{ margin: "6px 0 12px" }}>Monthly fees come out of the wallet on the same day each month. One-time fees come out once.</p>
+            {fees.length === 0 ? <div className="empty">No fees.</div> : (
+              <table>
+                <thead><tr><th>Fee</th><th className="r">Amount</th><th>Repeats</th><th>Next charge</th><th></th></tr></thead>
+                <tbody>{fees.map((x) => (
+                  <tr key={x.id} style={{ opacity: x.active ? 1 : 0.45 }}>
+                    <td><b>{x.name}</b></td>
+                    <td className="amt">{usd(x.amount_micros)}</td>
+                    <td>{x.every_months ? "Monthly" : "One time"}</td>
+                    <td className="when">{x.active ? x.next_due : x.every_months ? "Stopped" : "Charged"}</td>
+                    <td>{x.active && <button className="btn" onClick={() => stopFee(x.id)}>Stop</button>}</td>
+                  </tr>))}
+                </tbody>
+              </table>)}
+            <div className="row" style={{ marginTop: 14 }}>
+              <input className="btn" style={{ textAlign: "left", flex: 1 }} placeholder="Fee name (e.g. Extra phone number)" value={nf.name} onChange={(e) => setNf({ ...nf, name: e.target.value })} />
+              <input className="btn" style={{ textAlign: "left", width: 110 }} placeholder="$ amount" value={nf.dollars} onChange={(e) => setNf({ ...nf, dollars: e.target.value.replace(/[^\d.]/g, "") })} />
+              <label className="row" style={{ gap: 6, fontSize: 13 }}><input type="checkbox" checked={nf.monthly} onChange={(e) => setNf({ ...nf, monthly: e.target.checked })} />Monthly</label>
+              <button className="btn pri" onClick={addFee}>Add fee</button>
+            </div>
+          </div>
+        )}
       </>)}
     </div>
   );

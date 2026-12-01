@@ -33,7 +33,7 @@ export async function updateLocation(id: string, patch: Partial<Location>) {
 
 /** Atomic + idempotent. Returns new balance, or null if `ref` was already applied. */
 export async function applyLedger(p: {
-  locationId: string; kind: "topup" | "auto_topup" | "usage" | "adjust" | "refund";
+  locationId: string; kind: "topup" | "auto_topup" | "usage" | "adjust" | "refund" | "fee";
   amountMicros: number; description: string; ref?: string | null; segments?: number | null;
 }): Promise<number | null> {
   const { data, error } = await db().rpc("apply_ledger", {

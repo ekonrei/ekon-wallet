@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { stripe } from "@/lib/stripe";
 import { applyLedger } from "@/lib/db";
 import { walletUrl } from "@/lib/http";
+import { addDefaultFees, chargeDueFees } from "@/lib/fees";
 export const dynamic = "force-dynamic";
 
 /** List clients (admin only). */
@@ -36,6 +37,10 @@ export async function POST(req: Request) {
   if (Number(b.startingCreditDollars) > 0) {
     await applyLedger({ locationId: b.locationId, kind: "adjust", amountMicros: Math.round(Number(b.startingCreditDollars) * 1_000_000),
       description: `Welcome credit $${Number(b.startingCreditDollars).toFixed(2)}`, ref: `welcome:${b.locationId}` });
+  }
+  if (b.standardFees !== false) {
+    await addDefaultFees(b.locationId);
+    await chargeDueFees(b.locationId); // first month + one-time fees come out now
   }
   return Response.json({ ok: true, link: walletUrl(b.locationId, key) });
 }

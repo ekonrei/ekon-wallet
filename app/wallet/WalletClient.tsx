@@ -192,7 +192,7 @@ export default function WalletClient({ initial, demo, auth }: { initial: WalletV
           }}>Save</button>
         </div>
         {w.autoRecharge.lastError && <p className="hint" style={{ color: "var(--red)" }}>Last auto-recharge failed: {w.autoRecharge.lastError}</p>}
-        <p className="hint">Texting pauses automatically at $0 and resumes the moment you add funds. Credit is prepaid and non-refundable. Phone number and A2P registration fees come out of the same balance.</p>
+        <p className="hint">Texting pauses automatically at $0 and resumes the moment you add funds. Credit is prepaid and non-refundable. Your phone number and A2P registration fees (monthly) come out of the same balance.</p>
       </div>
 
       <div className="panel rise d3">
@@ -205,8 +205,8 @@ export default function WalletClient({ initial, demo, auth }: { initial: WalletV
                 <tr key={h.id} className={h.id === freshId ? "fresh" : ""} style={{ animationDelay: `${0.35 + i * 0.05}s` }}>
                   <td className="when">{when(h.at)}</td>
                   <td>
-                    <span className={`tag ${h.kind === "auto_topup" ? "auto" : h.kind === "usage" ? "usage" : "topup"}`}>
-                      {h.kind === "auto_topup" ? "Auto" : h.kind === "usage" ? "Usage" : "Top-up"}
+                    <span className={`tag ${h.kind === "auto_topup" ? "auto" : h.kind === "usage" ? "usage" : h.kind === "fee" ? "fee" : "topup"}`}>
+                      {h.kind === "auto_topup" ? "Auto" : h.kind === "usage" ? "Usage" : h.kind === "fee" ? "Fee" : h.kind === "adjust" ? "Credit" : "Top-up"}
                     </span>{h.description}
                   </td>
                   <td className={`amt ${h.amountMicros > 0 ? "plus" : "minus"}`}>{h.amountMicros > 0 ? "+" : ""}{usd(h.amountMicros)}</td>

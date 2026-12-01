@@ -3,7 +3,7 @@ export type WalletView = {
   name: string; priceSmsMicros: number; balanceMicros: number; usedThisMonthMicros: number;
   paused: boolean; dailyUsageMicros: number[]; card: { brand: string; last4: string } | null;
   autoRecharge: { on: boolean; thresholdMicros: number; amountCents: number; lastError?: string | null };
-  history: { id: string; at: string; kind: "topup" | "auto_topup" | "usage" | "adjust" | "refund"; description: string; amountMicros: number; balanceAfterMicros: number }[];
+  history: { id: string; at: string; kind: "topup" | "auto_topup" | "usage" | "adjust" | "refund" | "fee"; description: string; amountMicros: number; balanceAfterMicros: number }[];
 };
 
 export const demoWallet: WalletView = {

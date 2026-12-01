@@ -147,3 +147,4 @@ tbody tr:hover td{background:#F8FAFC}
 @media (max-width:640px){.stats{grid-template-columns:1fr}}
 .live{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .live i{width:6px;height:6px;border-radius:50%;background:var(--red);animation:pulse 1.4s infinite;color:var(--red)}
+.tag.fee{background:#FFF7ED;color:#B45309}

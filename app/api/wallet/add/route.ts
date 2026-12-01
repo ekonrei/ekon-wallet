@@ -35,6 +35,7 @@ export async function POST(req: Request) {
   const session = await stripe().checkout.sessions.create({
     mode: "payment",
     customer: loc.stripe_customer_id!,
+    payment_method_types: ["card"], // cards only: reusable for auto-recharge, settle instantly
     line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: cents, product_data: { name: "EKON CRM texting credit" } } }],
     payment_intent_data: { setup_future_usage: "off_session", metadata: { locationId: loc.id, kind: "topup" } },
     metadata: { locationId: loc.id, kind: "topup" },

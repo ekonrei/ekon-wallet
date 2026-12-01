@@ -115,7 +115,7 @@ export default function WalletClient({ initial, demo, auth }: { initial: WalletV
           <p className="sub">{w.name} · {rate(w.priceSmsMicros)} per text segment (sent or received)</p>
         </div>
         <div className="rise d1" style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
-          <span className={`pill ${w.paused ? "off" : "on"}`}><i />{w.paused ? "Texting paused" : "Texting active"}</span>
+          <span className={`pill ${w.paused || w.balanceMicros <= 0 ? "off" : "on"}`}><i />{w.paused ? "Texting paused" : w.balanceMicros <= 0 ? (w.history.length === 0 ? "Add funds to start" : "Texting paused") : "Texting active"}</span>
           <span className="live"><i />Live</span>
         </div>
       </div>
@@ -131,7 +131,7 @@ export default function WalletClient({ initial, demo, auth }: { initial: WalletV
             <div className="v" style={{ position: "relative", zIndex: 1 }}>{usd(Math.round(balAnim))}</div>
             <div className="l" style={{ position: "relative", zIndex: 1 }}>Balance</div>
             <div className="meter"><b style={{ width: `${meterPct}%` }} /></div>
-            <div className="mlabel">{w.balanceMicros <= 0 ? "Add funds to resume texting" : runwayDays !== null ? `≈ ${runwayDays} day${runwayDays === 1 ? "" : "s"} of texting at your current pace` : "Ready to text"}</div>
+            <div className="mlabel">{w.balanceMicros <= 0 ? (w.history.length === 0 ? "Add funds to start texting" : "Add funds to resume texting") : runwayDays !== null ? `≈ ${runwayDays} day${runwayDays === 1 ? "" : "s"} of texting at your current pace` : "Ready to text"}</div>
           </div>
           <div className={`stat ${low && w.balanceMicros > 0 ? "low" : ""}`}>
             <div className="v">{Math.round(textsAnim).toLocaleString()}</div><div className="l">Texts left at this balance</div>

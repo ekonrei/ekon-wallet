@@ -5,6 +5,8 @@ export function db(): SupabaseClient {
   if (!_db) {
     _db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
       auth: { persistSession: false },
+      // Never let Next.js cache database reads: balances must always be live.
+      global: { fetch: (input: any, init?: any) => fetch(input, { ...init, cache: "no-store" }) },
     });
   }
   return _db;

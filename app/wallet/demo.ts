@@ -1,6 +1,6 @@
 // Sample data so the screen can be previewed before the backend is connected.
 export type WalletView = {
-  name: string; priceSmsMicros: number; balanceMicros: number; usedThisMonthMicros: number;
+  name: string; priceSmsMicros: number; chargesReplies?: boolean; balanceMicros: number; usedThisMonthMicros: number;
   paused: boolean; dailyUsageMicros: number[]; card: { brand: string; last4: string } | null;
   autoRecharge: { on: boolean; thresholdMicros: number; amountCents: number; lastError?: string | null };
   history: { id: string; at: string; kind: "topup" | "auto_topup" | "usage" | "adjust" | "refund" | "fee"; description: string; amountMicros: number; balanceAfterMicros: number }[];

@@ -2,7 +2,8 @@ import Stripe from "stripe";
 import { applyLedger, db, getLocation, updateLocation, Location } from "./db";
 import { stripe } from "./stripe";
 import { centsToMicros, fmtUSD } from "./money";
-import { BillableMessage, listMessagesSince, getDailyLimit, setDailyLimit } from "./ready";
+import { ReadyMessage, listMessagesAfter, newestMessageId, pauseSubAccount, resumeSubAccount, dailyReport, readyConfigured } from "./ready";
+import { costPlus, getProducts, unitPrice, Product } from "./products";
 
 /** Credit a successful Stripe payment. Safe to call twice for the same PaymentIntent. */
 export async function creditPayment(pi: Stripe.PaymentIntent) {
@@ -18,6 +19,7 @@ export async function creditPayment(pi: Stripe.PaymentIntent) {
     ref: pi.id,
   });
   if (auto) await updateLocation(locationId, { ar_in_flight: false, ar_last_error: null });
+  await db().from("locations").update({ pause_enabled: true }).eq("id", locationId).eq("pause_enabled", false); // first top-up turns on prepaid pausing
   // Save the card used, so the next top-up is one click.
   const pmId = typeof pi.payment_method === "string" ? pi.payment_method : (pi.payment_method as any)?.id;
   if (pmId) await savePaymentMethod(locationId, pmId);
@@ -78,7 +80,9 @@ export async function afterBalanceChange(locationId: string) {
     loc = (await getLocation(locationId))!;
   }
 
-  // 2) Pause / resume texting in Ready. (Without a Ready ID yet, only the wallet's paused flag flips — handy for testing.)
+  // 2) Pause / resume texting in Ready. Imported clients (pause_enabled=false) keep texting until their first top-up.
+  if ((loc as any).pause_enabled === false && !loc.paused) return;
+  // (Without a Ready ID yet, only the wallet's paused flag flips — handy for testing.)
   if (!loc.ready_sub_account_id) {
     if (!loc.paused && loc.balance_micros <= 0) await claim(loc.id, "paused", false, true);
     else if (loc.paused && loc.balance_micros > 0) await claim(loc.id, "paused", true, false);
@@ -86,11 +90,21 @@ export async function afterBalanceChange(locationId: string) {
   }
   // claim() flips the flag only if nobody else already did, so 50 webhooks at once pause/resume exactly once.
   if (!loc.paused && loc.balance_micros <= 0 && (await claim(loc.id, "paused", false, true))) {
-    const current = await getDailyLimit(loc.ready_sub_account_id).catch(() => null);
-    await setDailyLimit(loc.ready_sub_account_id, 0);
-    await updateLocation(loc.id, { saved_daily_limit: current });
+    try {
+      const state = await pauseSubAccount(loc.ready_sub_account_id);
+      await updateLocation(loc.id, { pause_state: state } as any);
+    } catch (e: any) {
+      console.error("pause failed", loc.id, e);
+      await updateLocation(loc.id, { ar_last_error: `Couldn't pause texting in Ready: ${e.message}`.slice(0, 200) });
+    }
   } else if (loc.paused && loc.balance_micros > 0 && (await claim(loc.id, "paused", true, false))) {
-    await setDailyLimit(loc.ready_sub_account_id, loc.saved_daily_limit ?? null);
+    try {
+      await resumeSubAccount(loc.ready_sub_account_id, loc.pause_state || null);
+      await updateLocation(loc.id, { pause_state: null } as any);
+    } catch (e: any) {
+      console.error("resume failed", loc.id, e);
+      await updateLocation(loc.id, { paused: true });   // try again on the next balance change
+    }
   }
 }
 
@@ -101,29 +115,78 @@ async function claim(id: string, col: "paused" | "ar_in_flight", from: boolean, 
   return (data ?? []).length > 0;
 }
 
-/** Charge ONE message right now (from a Ready webhook or the backup check). Safe to call twice. */
-export async function chargeMessage(loc: Location, m: BillableMessage) {
-  const cost = m.isMms ? loc.price_mms_micros : m.segments * loc.price_sms_micros;
+/** Charge ONE Ready message at this client's price. Safe to call twice (keyed by Ready's message id). */
+export async function chargeMessage(loc: Location, m: ReadyMessage, products?: Record<string, Product>) {
+  const list = products || (await getProducts());
+  const unit = unitPrice(list, m.kind, loc);
+  const price = m.kind === "mms" ? unit : unit * m.segments;
   const { data, error } = await db().rpc("charge_message", {
-    p_location: loc.id, p_message: m.id, p_segments: m.segments, p_is_mms: m.isMms, p_cost: cost,
+    p_location: loc.id, p_message: `ready:${m.id}`, p_segments: m.segments, p_is_mms: m.kind === "mms", p_cost: price,
+    p_ready_cost: m.readyCostMicros, p_kind: m.kind, p_msg_at: m.at,
   });
   if (error) throw error;
-  if (data === null) return { duplicate: true };
-  const bal = Number(data);
-  // Only do the slower checks when something might need to happen.
-  if (bal <= 0 || (loc.auto_recharge && bal < loc.ar_threshold_micros)) await afterBalanceChange(loc.id);
-  return { charged: cost, balance: bal };
+  if (data === null) return { duplicate: true as const };
+  return { charged: price, balance: Number(data) };
 }
 
-/** Backup check (cron): charge any message the webhook missed. Already-charged messages are skipped. */
-export async function syncUsage(loc: Location) {
-  if (!loc.ready_sub_account_id) return { skipped: true };
-  const { messages, newCursor } = await listMessagesSince(loc.ready_sub_account_id, loc.usage_cursor);
-  let caught = 0;
-  for (const m of messages) {
-    const r = await chargeMessage(loc, m);
-    if (!("duplicate" in r)) caught++;
+/** Pull every new message for one client from Ready and charge it. Only one sync per client runs at a time. */
+export async function syncClient(locationId: string) {
+  const { data: claimed, error } = await db().rpc("claim_sync", { p_location: locationId });
+  if (error) throw error;
+  if (!claimed) return { queued: true };   // a sync is running; it will run once more when it finishes
+  let charged = 0, released = false;
+  const once = async () => {
+    const loc = await getLocation(locationId);
+    if (!loc?.ready_sub_account_id || !readyConfigured()) return;
+    if (loc.last_msg_id == null) {            // first sync: start billing from now, never old history
+      await updateLocation(loc.id, { last_msg_id: await newestMessageId(loc.ready_sub_account_id) } as any);
+      return;
+    }
+    const products = await getProducts();
+    const { messages, maxId } = await listMessagesAfter(loc.ready_sub_account_id, Number(loc.last_msg_id));
+    for (const m of messages) { const r = await chargeMessage(loc, m, products); if (!("duplicate" in r)) charged++; }
+    if (maxId > Number(loc.last_msg_id)) await updateLocation(loc.id, { last_msg_id: maxId } as any);
+    if (messages.length) await afterBalanceChange(loc.id);
+  };
+  try {
+    for (let round = 0; round < 5; round++) {
+      await once();
+      const { data: again } = await db().rpc("finish_sync", { p_location: locationId });
+      if (!again) { released = true; break; }
+    }
+  } finally {
+    if (!released) await db().from("locations").update({ sync_running: false, sync_again: false }).eq("id", locationId);
   }
-  await updateLocation(loc.id, { usage_cursor: newCursor });
-  return { checked: messages.length, caughtMissed: caught };
+  return { charged };
+}
+
+/**
+ * Daily: charge what Ready billed for this client besides texts — list screening, and anything else
+ * (local presence, iMessage, international, campaigns) — at Ready's cost plus your markup.
+ */
+export async function reconcileDay(loc: Location, day: string, products?: Record<string, Product>) {
+  if (!loc.ready_sub_account_id || !readyConfigured()) return { skipped: true };
+  const list = products || (await getProducts());
+  const r = await dailyReport(loc.ready_sub_account_id, day);
+  if (!r || !r.complete) return { notReady: true };
+  const results: any = {};
+  const screening = r.screeningCost || 0;
+  if (screening > 0 && list.screening?.enabled) {
+    const amt = costPlus(list.screening, screening);
+    await applyLedger({ locationId: loc.id, kind: "usage", amountMicros: -amt, description: `List screening · ${day}`, ref: `screen:${loc.id}:${day}`, readyCostMicros: screening });
+    results.screening = amt;
+  }
+  // Other = total usage − outbound SMS − screening − inbound/MMS we already charged per message that day.
+  const { data: ev } = await db().from("usage_events").select("ready_cost_micros,kind")
+    .eq("location_id", loc.id).gte("msg_at", `${day}T00:00:00Z`).lt("msg_at", `${day}T23:59:59.999Z`).in("kind", ["sms_in", "mms"]);
+  const perMsg = (ev ?? []).reduce((a, e) => a + Number(e.ready_cost_micros || 0), 0);
+  const other = Math.max(0, (r.totalCost || 0) - (r.smsCost || 0) - screening - perMsg);
+  if (other >= 10_000 && list.other_usage?.enabled) {   // ignore rounding dust under 1¢
+    const amt = costPlus(list.other_usage, other);
+    await applyLedger({ locationId: loc.id, kind: "usage", amountMicros: -amt, description: `Other Ready usage · ${day}`, ref: `other:${loc.id}:${day}`, readyCostMicros: other });
+    results.other = amt;
+  }
+  await updateLocation(loc.id, { last_reconciled: day } as any);
+  if (results.screening || results.other) await afterBalanceChange(loc.id);
+  return results;
 }

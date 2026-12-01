@@ -11,7 +11,7 @@ export default async function NumbersPage({ searchParams }: { searchParams: Reco
   if (loc && k && process.env.SUPABASE_URL) {
     const l = await authLocation(loc, k);
     if (!l) return <Blocked />;
-    return <NumbersClient initial={await listNumbers(l.id)} balanceMicros={Number(l.balance_micros)} priceMicros={numberPriceMicros()} demo={false} auth={{ loc, k }} />;
+    return <NumbersClient initial={await listNumbers(l)} balanceMicros={Number(l.balance_micros)} priceMicros={await numberPriceMicros()} demo={false} auth={{ loc, k }} />;
   }
   if (searchParams.demo === "1" || process.env.DEMO_MODE === "1") {
     return <NumbersClient demo balanceMicros={320_864_000} priceMicros={price} initial={[

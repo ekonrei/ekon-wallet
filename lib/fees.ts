@@ -1,23 +1,32 @@
 import { applyLedger, db } from "./db";
 import { afterBalanceChange } from "./wallet";
+import { getProducts } from "./products";
 
-/**
- * Standard fees every new client gets. Edit amounts here, or per client on /admin.
- * Ready's cost today: brand $5/mo, campaign $20/mo, standard vetting $79 once.
- * Phone numbers are charged per number when bought on the Numbers page (NUMBER_PRICE_CENTS, default $3/mo).
- */
-export const DEFAULT_FEES: { name: string; dollars: number; everyMonths: number | null }[] = [
-  { name: "A2P brand registration", dollars: 5.0, everyMonths: 1 },
-  { name: "A2P campaign registration", dollars: 20.0, everyMonths: 1 },
-  { name: "A2P brand vetting", dollars: 79.0, everyMonths: null },
-];
-
+/** Add every price-list fee marked "every new client" (A2P brand, campaign, vetting by default). */
 export async function addDefaultFees(locationId: string) {
-  const rows = DEFAULT_FEES.map((f) => ({
-    location_id: locationId, name: f.name, amount_micros: Math.round(f.dollars * 1_000_000), every_months: f.everyMonths,
-  }));
+  const products = await getProducts();
+  const rows = Object.values(products)
+    .filter((p) => p.enabled && p.auto_add && (p.billing === "monthly" || p.billing === "one_time"))
+    .map((p) => ({
+      location_id: locationId, name: p.name, product_key: p.key,
+      amount_micros: p.price_micros, ready_cost_micros: p.ready_cost_micros,
+      every_months: p.billing === "monthly" ? 1 : null,
+    }));
+  if (!rows.length) return;
   const { error } = await db().from("fees").insert(rows);
   if (error) throw error;
+}
+
+/** Add one fee from the price list (e.g. Enhanced vetting, iMessage line) to a client. */
+export async function addProductFee(locationId: string, productKey: string, label?: string) {
+  const p = (await getProducts())[productKey];
+  if (!p || (p.billing !== "monthly" && p.billing !== "one_time")) throw new Error("That item isn't a monthly or one-time fee.");
+  const { data, error } = await db().from("fees").insert({
+    location_id: locationId, name: label || p.name, product_key: p.key,
+    amount_micros: p.price_micros, ready_cost_micros: p.ready_cost_micros, every_months: p.billing === "monthly" ? 1 : null,
+  }).select("id").single();
+  if (error) throw error;
+  return data.id as number;
 }
 
 const addMonths = (d: string, n: number) => {
@@ -42,7 +51,7 @@ export async function chargeDueFees(onlyLocation?: string) {
     const label = f.every_months ? `${f.name} · monthly` : f.name;
     const r = await applyLedger({
       locationId: f.location_id, kind: "fee", amountMicros: -Number(f.amount_micros),
-      description: label, ref: `fee:${f.id}:${f.next_due}`,
+      description: label, ref: `fee:${f.id}:${f.next_due}`, readyCostMicros: Number(f.ready_cost_micros || 0),
     });
     if (r !== null) { charged++; touched.add(f.location_id); }
     const patch = f.every_months ? { next_due: addMonths(f.next_due, f.every_months) } : { active: false };

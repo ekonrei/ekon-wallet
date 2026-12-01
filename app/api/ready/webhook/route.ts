@@ -1,33 +1,29 @@
-import { db, Location } from "@/lib/db";
-import { toBillable, verifyReadyWebhook } from "@/lib/ready";
-import { chargeMessage } from "@/lib/wallet";
+import { waitUntil } from "@vercel/functions";
+import { db } from "@/lib/db";
+import { verifyReadyWebhook } from "@/lib/ready";
+import { syncClient } from "@/lib/wallet";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+const MESSAGE_EVENTS = new Set(["message_delivered", "message_failed", "inbound_reply"]);
 
 /**
- * Ready calls this the instant a message is delivered, fails, or a reply comes in.
- * Delivered + inbound are charged right away; failed messages are never charged.
- * CONFIRM WITH READY: event field names ("type"/"event") and where the message + sub-account live in the payload.
+ * Ready calls this for every client's texts (one webhook for the whole account, include_sub_accounts on).
+ * We answer right away (Ready waits 5 seconds), then pull that client's new messages from Ready and charge
+ * them with exact segment counts. Charging is keyed by Ready's message id, so retries never double-charge.
  */
 export async function POST(req: Request) {
   const raw = await req.text();
   if (!verifyReadyWebhook(raw, req.headers)) return new Response("Bad signature", { status: 401 });
-
   let evt: any;
   try { evt = JSON.parse(raw); } catch { return new Response("Bad JSON", { status: 400 }); }
-  const events: any[] = Array.isArray(evt) ? evt : Array.isArray(evt.events) ? evt.events : [evt];
+  if (evt.test) return new Response("ok");
 
-  for (const e of events) {
-    const type = String(e.type ?? e.event ?? e.event_type ?? "");
-    if (type !== "message_delivered" && type !== "inbound_reply") continue;
-
-    const msg = e.data?.message ?? e.data ?? e.message ?? e;
-    const subId = e.sub_account_id ?? e.subAccountId ?? e.data?.sub_account_id ?? msg?.sub_account_id ?? null;
-    const billable = toBillable({ ...msg, direction: type === "inbound_reply" ? "inbound" : msg?.direction ?? "outbound" }, subId);
-    if (!billable?.subAccountId) continue;
-
-    const { data } = await db().from("locations").select("*").eq("ready_sub_account_id", billable.subAccountId).eq("active", true).maybeSingle();
-    if (!data) continue; // not a wallet client (e.g. you, or a client still on LeadConnector)
-    await chargeMessage(data as Location, billable);
+  const subId = evt.sub_account?.id != null ? String(evt.sub_account.id) : evt.data?.sub_account_id != null ? String(evt.data.sub_account_id) : null;
+  // Number events need nothing here: pending numbers refresh from Ready when the client opens Phone Numbers.
+  if (subId && MESSAGE_EVENTS.has(evt.event)) {
+    const { data: loc } = await db().from("locations").select("id").eq("ready_sub_account_id", subId).eq("active", true).maybeSingle();
+    if (loc) waitUntil(syncClient(loc.id).catch((e) => console.error("sync failed", loc.id, e)));
   }
-  return new Response("ok"); // always 200 fast so Ready doesn't retry-storm
+  return new Response("ok");
 }

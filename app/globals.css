@@ -178,3 +178,30 @@ tbody tr:hover td{background:#F8FAFC}
 .num .meta{color:var(--muted);font-size:12px;flex:1}
 .btn.danger{background:var(--red);border-color:var(--red);color:#fff}
 @media (max-width:640px){.num{flex-wrap:wrap}.tabs{flex-direction:column;gap:10px;align-items:flex-start}}
+
+/* ================= ADMIN ================= */
+.subtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.subtabs button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 16px;font-weight:700;color:var(--slate);cursor:pointer;transition:all .15s}
+.subtabs button:hover{color:var(--ink);transform:translateY(-1px)}
+.subtabs button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.fld{display:grid;gap:5px;font-size:12px;font-weight:650;color:var(--slate)}
+.fld input,.fld select{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--ink);background:#fff;font-family:inherit}
+.fld input:focus,.fld select:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-100)}
+h3.grp{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--blue);margin:14px 0 8px}
+.note{background:var(--blue-50);border:1px solid var(--blue-100);color:var(--ink);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:13.5px}
+.pill.wait{background:var(--amber-50);color:var(--amber)}
+.pricetable td{vertical-align:middle}
+.pricetable th.r,.pricetable td.r{text-align:right}
+.moneyin{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:9px;padding:5px 8px;background:#fff}
+.moneyin input{border:0;outline:0;width:74px;text-align:right;font-size:13.5px;font-variant-numeric:tabular-nums;background:transparent}
+.moneyin em{font-style:normal;color:var(--muted);font-size:12px}
+.moneyin.strong{border-color:var(--blue-100);background:var(--blue-50)}
+.moneyin.strong input{font-weight:800;color:var(--blue-d)}
+.moneyin:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-100)}
+.checks{display:grid;gap:6px;margin-top:6px}
+.chk{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--slate)}
+.chk i{width:9px;height:9px;border-radius:50%;background:#F59E0B}
+.chk.ok i{background:var(--green)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:2px 6px;word-break:break-all}
+@media (max-width:760px){.grid3{grid-template-columns:1fr}}

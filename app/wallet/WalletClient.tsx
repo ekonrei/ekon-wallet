@@ -42,7 +42,7 @@ export default function WalletClient({ initial, demo, auth }: { initial: WalletV
   const [gain, setGain] = useState<{ id: number; text: string } | null>(null);
   const [freshId, setFreshId] = useState<string | null>(null);
   const balAnim = useCountUp(w.balanceMicros);
-  const textsAnim = useCountUp(Math.max(0, Math.floor(w.balanceMicros / w.priceSmsMicros)));
+  const textsAnim = useCountUp(w.priceSmsMicros > 0 ? Math.max(0, Math.floor(w.balanceMicros / w.priceSmsMicros)) : 0);
   const usedAnim = useCountUp(w.usedThisMonthMicros);
   const pace = w.dailyUsageMicros.reduce((a, b) => a + b, 0) / Math.max(1, w.dailyUsageMicros.length);
   const runwayDays = pace > 0 ? Math.floor(w.balanceMicros / pace) : null;
@@ -117,7 +117,7 @@ export default function WalletClient({ initial, demo, auth }: { initial: WalletV
       <div className="head">
         <div className="rise">
           <h1>Texting Wallet</h1>
-          <p className="sub">{w.name} · {rate(w.priceSmsMicros)} per text segment (sent or received)</p>
+          <p className="sub">{w.name} · {rate(w.priceSmsMicros)} per text segment ({w.chargesReplies === false ? "sent" : "sent or received"})</p>
         </div>
         <div className="rise d1" style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
           <span className={`pill ${w.paused || w.balanceMicros <= 0 ? "off" : "on"}`}><i />{w.paused ? "Texting paused" : w.balanceMicros <= 0 ? (w.history.length === 0 ? "Add funds to start" : "Texting paused") : "Texting active"}</span>
@@ -155,7 +155,7 @@ export default function WalletClient({ initial, demo, auth }: { initial: WalletV
 
         <h2>Add funds</h2>
         <div className="row">
-          {[100, 250, 500].map((d) => <button key={d} className="btn pri amt" disabled={busy} onClick={() => add(d)}>Add ${d}<span className="x">≈{Math.floor((d * MICROS) / w.priceSmsMicros).toLocaleString()} texts</span></button>)}
+          {[100, 250, 500].map((d) => <button key={d} className="btn pri amt" disabled={busy} onClick={() => add(d)}>Add ${d}{w.priceSmsMicros > 0 && <span className="x">≈{Math.floor((d * MICROS) / w.priceSmsMicros).toLocaleString()} texts</span>}</button>)}
           <div className="money"><span>$</span><input inputMode="decimal" placeholder="Other" value={other} onChange={(e) => setOther(e.target.value.replace(/[^\d.]/g, ""))} /></div>
           <button className="btn" onClick={() => add(Number(other))}>Add</button>
         </div>

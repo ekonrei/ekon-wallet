@@ -7,7 +7,7 @@ export async function POST(req: Request) {
   if (!loc) return json({ error: "Not allowed" }, 401);
   try {
     await removeNumber(loc, Number(body.id));
-    return json({ ok: true, numbers: await listNumbers(loc.id) });
+    return json({ ok: true, numbers: await listNumbers(loc) });
   } catch (e: any) {
     return json({ error: e.message }, 400);
   }

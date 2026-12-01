@@ -1,6 +1,6 @@
 import { isAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { chargeDueFees } from "@/lib/fees";
+import { addProductFee, chargeDueFees } from "@/lib/fees";
 export const dynamic = "force-dynamic";
 
 /** List a client's fees. */
@@ -16,6 +16,10 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   if (!isAdmin(req)) return new Response("Not allowed", { status: 401 });
   const b = await req.json();
+  if (b.productKey) {   // a fee straight from the price list
+    try { await addProductFee(b.locationId, b.productKey); await chargeDueFees(b.locationId); return Response.json({ ok: true }); }
+    catch (e: any) { return Response.json({ error: e.message }, { status: 400 }); }
+  }
   const dollars = Number(b.dollars);
   if (!b.locationId || !b.name || !(dollars > 0)) return Response.json({ error: "Name and amount are required" }, { status: 400 });
   const { error } = await db().from("fees").insert({

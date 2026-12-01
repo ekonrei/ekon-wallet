@@ -6,8 +6,8 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   if (!isAdmin(req)) return new Response("Not allowed", { status: 401 });
   try {
-    const r: any = await registerWebhook(`${process.env.APP_URL}/api/ready/webhook`);
-    return Response.json({ ok: true, secret: r.secret ?? r.signing_secret ?? r.signingSecret ?? null, raw: r });
+    const r = await registerWebhook(`${process.env.APP_URL}/api/ready/webhook`);
+    return Response.json({ ok: true, secret: r.secret });
   } catch (e: any) {
     return Response.json({ error: e.message }, { status: 400 });
   }

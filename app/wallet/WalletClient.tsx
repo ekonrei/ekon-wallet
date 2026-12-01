@@ -49,6 +49,7 @@ export default function WalletClient({ initial, demo, auth }: { initial: WalletV
   const maxDay = Math.max(1, ...w.dailyUsageMicros);
 
   const flash = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2600); };
+  useEffect(() => { if (!gain) return; const t = setTimeout(() => setGain(null), 1700); return () => clearTimeout(t); }, [gain]);
   const [busy, setBusy] = useState(false);
 
   async function api(path: string, body: any = {}) {

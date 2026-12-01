@@ -110,6 +110,28 @@ export async function registerWebhook(url: string) {
   });
 }
 
+/**
+ * Buy a local number for a sub-account. Ready docs list POST /v1/numbers/checkout and POST /v1/numbers (purchase).
+ * CONFIRM WITH READY: request fields (area_code?) and response fields (id, phone_number).
+ */
+export async function buyNumber(subAccountId: string, areaCode: string, idemKey: string): Promise<{ id: string; phone: string }> {
+  const body: any = await ready(`/v1/numbers`, {
+    method: "POST", subAccountId,
+    headers: { "Idempotency-Key": idemKey } as any,
+    body: JSON.stringify({ area_code: areaCode, quantity: 1 }),
+  });
+  const n = body.data?.[0] ?? body.number ?? body.data ?? body;
+  const id = n.id ?? n.number_id;
+  const phone = n.phone_number ?? n.phoneNumber ?? n.number ?? n.e164;
+  if (!id || !phone) throw new Error("Ready didn't return a number for that area code. Try a nearby area code.");
+  return { id: String(id), phone: String(phone) };
+}
+
+/** Release a number (stops Ready billing it). CONFIRM WITH READY. */
+export async function releaseNumber(subAccountId: string, numberId: string) {
+  await ready(`/v1/numbers/${encodeURIComponent(numberId)}`, { method: "DELETE", subAccountId });
+}
+
 /** CONFIRM WITH READY: endpoint + field for the per-sub-account daily limit. */
 export async function getDailyLimit(subAccountId: string): Promise<number | null> {
   const body: any = await ready(`/v1/sub-accounts/${encodeURIComponent(subAccountId)}`);

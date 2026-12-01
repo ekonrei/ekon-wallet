@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { WalletView } from "./demo";
+import Tabs from "../components/Tabs";
 
 const MICROS = 1_000_000;
 const usd = (m: number) =>
@@ -112,6 +113,7 @@ export default function WalletClient({ initial, demo, auth }: { initial: WalletV
 
   return (
     <div className="wrap">
+      <Tabs active="wallet" auth={auth} demo={demo} balanceMicros={w.balanceMicros} />
       <div className="head">
         <div className="rise">
           <h1>Texting Wallet</h1>

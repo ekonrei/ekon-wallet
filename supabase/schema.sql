@@ -120,3 +120,17 @@ alter table fees enable row level security;
 
 alter table ledger drop constraint if exists ledger_kind_check;
 alter table ledger add constraint ledger_kind_check check (kind in ('topup','auto_topup','usage','adjust','refund','fee'));
+
+-- ================= PHONE NUMBERS =================
+create table if not exists numbers (
+  id              bigserial primary key,
+  location_id     text not null references locations(id),
+  ready_number_id text,
+  phone           text not null,
+  area_code       text,
+  fee_id          bigint references fees(id),
+  released_at     timestamptz,
+  created_at      timestamptz not null default now()
+);
+create index if not exists numbers_loc on numbers(location_id) where released_at is null;
+alter table numbers enable row level security;

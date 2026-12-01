@@ -3,10 +3,10 @@ import { afterBalanceChange } from "./wallet";
 
 /**
  * Standard fees every new client gets. Edit amounts here, or per client on /admin.
- * Ready's cost today: number $1.50/mo, brand $5/mo, campaign $20/mo, standard vetting $79 once.
+ * Ready's cost today: brand $5/mo, campaign $20/mo, standard vetting $79 once.
+ * Phone numbers are charged per number when bought on the Numbers page (NUMBER_PRICE_CENTS, default $3/mo).
  */
 export const DEFAULT_FEES: { name: string; dollars: number; everyMonths: number | null }[] = [
-  { name: "Phone number", dollars: 3.0, everyMonths: 1 },
   { name: "A2P brand registration", dollars: 5.0, everyMonths: 1 },
   { name: "A2P campaign registration", dollars: 20.0, everyMonths: 1 },
   { name: "A2P brand vetting", dollars: 79.0, everyMonths: null },

@@ -80,7 +80,7 @@ export default function Admin() {
           </div>
           <label className="row" style={{ marginTop: 12, gap: 8, fontSize: 13, color: "var(--slate)", cursor: "pointer" }}>
             <input type="checkbox" checked={stdFees} onChange={(e) => setStdFees(e.target.checked)} />
-            Add standard fees (phone number $3/mo, brand $5/mo, campaign $20/mo, vetting $79 once). Charged right away.
+            Add standard fees (brand $5/mo, campaign $20/mo, vetting $79 once). Charged right away. Phone numbers are charged when bought.
           </label>
           <div className="row" style={{ marginTop: 14 }}>
             <button className="btn pri" onClick={add}>Add client</button>

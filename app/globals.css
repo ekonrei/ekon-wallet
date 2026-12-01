@@ -148,3 +148,33 @@ tbody tr:hover td{background:#F8FAFC}
 .live{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .live i{width:6px;height:6px;border-radius:50%;background:var(--red);animation:pulse 1.4s infinite;color:var(--red)}
 .tag.fee{background:#FFF7ED;color:#B45309}
+
+/* ================= TABS + NUMBERS ================= */
+.tabs{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+.tabs nav{display:inline-flex;gap:4px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:4px}
+.tabs nav a{padding:7px 14px;border-radius:9px;font-weight:650;font-size:13px;color:var(--slate);text-decoration:none;transition:all .15s}
+.tabs nav a:hover{color:var(--ink);background:var(--bg)}
+.tabs nav a.on{background:var(--blue);color:#fff;box-shadow:0 4px 12px -6px rgba(26,107,255,.8)}
+.chip{display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:750;font-size:13px;color:var(--ink);text-decoration:none;transition:transform .15s,box-shadow .15s}
+.chip:hover{transform:translateY(-1px);box-shadow:0 6px 14px -8px rgba(15,23,42,.35)}
+.chip .dot{width:8px;height:8px;border-radius:50%;background:var(--blue)}
+.areacode{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;background:#fff;height:44px;padding:0 12px;font-size:20px;font-weight:700;color:var(--muted);transition:box-shadow .15s,border-color .15s}
+.areacode:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-100)}
+.areacode.bad{border-color:#FCA5A5;animation:shake .35s}
+.areacode input{border:0;outline:0;width:58px;text-align:center;font-size:20px;font-weight:800;letter-spacing:.12em;color:var(--ink);background:transparent}
+@keyframes shake{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
+.btn.pri{height:44px}
+.price{font-weight:800;font-size:16px;margin-left:6px}.price small{font-weight:500;color:var(--muted);font-size:12px;margin-left:4px}
+.spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;margin-right:8px;vertical-align:-2px;animation:rot .7s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.count{display:inline-block;min-width:22px;text-align:center;font-size:12px;background:var(--blue-50);color:var(--blue-d);border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+.numlist{display:grid;gap:8px}
+.num{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;animation:rise .45s ease both;transition:transform .15s,box-shadow .15s}
+.num:hover{transform:translateY(-2px);box-shadow:0 10px 22px -14px rgba(15,23,42,.35)}
+.num.fresh{animation:rise .45s ease both, flashNum 2s ease}
+@keyframes flashNum{0%{background:var(--blue-50);border-color:var(--blue)}100%{background:#fff}}
+.num .ph{font-size:17px;font-weight:800;letter-spacing:.01em;display:flex;align-items:center;gap:10px;min-width:170px}
+.pdot{width:8px;height:8px;border-radius:50%;background:var(--green);color:var(--green);animation:pulse 1.8s infinite}
+.num .meta{color:var(--muted);font-size:12px;flex:1}
+.btn.danger{background:var(--red);border-color:var(--red);color:#fff}
+@media (max-width:640px){.num{flex-wrap:wrap}.tabs{flex-direction:column;gap:10px;align-items:flex-start}}

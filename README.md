@@ -4,6 +4,7 @@ Prepaid texting wallet for EKON CRM clients. Runs inside HighLevel as a menu lin
 
 - Client page:  /wallet?loc=<GHL location id>&k=<access key>
 - Preview:      /wallet?demo=1   (&state=paused / &state=new)
+- Numbers page: /numbers?loc=...&k=...  (buy/release local numbers, $3/mo each from the wallet)
 - Admin:        /admin  (add clients, copy their wallet links)
 
 ## How money flows
@@ -35,7 +36,8 @@ DEFAULT_PRICE_MMS_MICROS     60000  (= $0.06)
 MIN_TOPUP_CENTS              2500   (= $25)
 READY_WEBHOOK_SECRET         from /admin → "Connect Ready webhooks" (shown once)
 BILL_INBOUND                 1 to charge for received texts, 0 to not
-ALLOW_SIMULATE               1 while testing (admin "Simulate texts" button), set 0 when live
+ALLOW_SIMULATE               1 while testing (admin "Simulate texts" button + fake numbers without Ready), set 0 when live
+NUMBER_PRICE_CENTS           300    (= $3.00 per number per month)
 
 ## Waiting on Ready
 lib/ready.ts holds the Ready details still to confirm: webhook payload + signature header, message listing params, daily-limit endpoint.
